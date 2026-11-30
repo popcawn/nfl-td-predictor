@@ -179,6 +179,17 @@ const WEEK_BUDGET=1, WEEK_FROM='2026-11-17', WEEK_SHARE=[[0,0],[24,.11],[48,.23]
 // 📝 TD bets are PAPER ONLY since 2026-11-16 (the TD rule lost on 2025 + 2026 real prices): NFL TD markets (anytime / first / last / two)
 // are left out of the forecast F — logged ones and the ones the alert bot found — so the budget sizes the bets that are still made
 const TD_PAPER=true, isTdMkt=m=>/^(anytime|first|last|two)$/.test(String(m||''));
+// ✂️ PROP CUTS (user, 2026-11-29: "i want this consistently profitable" -> "i want to cut losing props"). Your real NFL prop
+// bets (842 settled, Oct 13 - Nov 24) had three groups that lost or never beat the closing price:
+//  FanDuel props    377 bets, -2.2% flat, down in both halves, beat the close only 49% (DraftKings 73%, BetMGM 67%, Fanatics 78%);
+//                   since Nov 20 FanDuel -$68 while the other books made +$55
+//  pass yds + rush+rec yds  104 bets, about -6% flat; rush+rec unders beat the close only 51%
+//  EV 12%+          47 bets, -1.5% flat, beat the close 47% — an edge that big is usually news the price already knows
+// The rest: 391 bets, +11.7% flat, both halves (+10.7% / +12.6%), beat the close 71%, up all 7 weeks. These cuts were picked AFTER
+// seeing the results, so re-check them at the Dec 1 review. A cut bet keeps its price in its box (tier 'cut') but never goes on the
+// card, and it does not block the same bet at another book. KEEP IN STEP: nfl-td-predictor.template.html and alerts/watch.mjs.
+const PROP_CUT_BOOKS=['fanduel'], PROP_CUT_STATS=['pyd','rryd'], PROP_EV_MAX=0.12;
+const propCut = c => isProp(c.market) && (PROP_CUT_STATS.includes(c.market.split("|")[1]) || PROP_CUT_BOOKS.includes(c.book) || c.ev >= PROP_EV_MAX);
 const ET_PARTS=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York', hourCycle:'h23', year:'numeric', month:'2-digit', day:'2-digit', weekday:'short', hour:'2-digit', minute:'2-digit'});
 function etWeek(t){ const p={}; for(const x of ET_PARTS.formatToParts(new Date(t))) p[x.type]=x.value; const wd=['Tue','Wed','Thu','Fri','Sat','Sun','Mon'].indexOf(p.weekday);
   return {key:new Date(Date.UTC(+p.year, +p.month-1, +p.day-wd)).toISOString().slice(0,10), h:wd*24+(+p.hour%24)+(+p.minute)/60}; }
@@ -425,7 +436,8 @@ function propCandidates(body, idx, G, wind) {
 function gameCard(cand, logged) {
   const heldSameStat = c => isProp(c.market) ? logged.find(b => b.key === c.key && b.market !== c.market && statOf(b.market) === statOf(c.market)) || null : null;
   // the same prop side at two of your books (different lines) is ONE bet: the one in your log, else the higher EV
-  const sideOf = c => isProp(c.market) ? c.key + '|' + c.market.split('|').slice(0, 3).join('|') : null, mine = new Set(logged.map(b => b.key + '|' + b.market)), best = new Map();
+  for (const c of cand) if (c.tier === 'take' && propCut(c)) c.tier = 'cut';   // ✂️ cut props (2026-11-29): never on the card, and they don't block the same bet at another book
+  const sideOf = c => c.tier !== 'cut' && isProp(c.market) ? c.key + '|' + c.market.split('|').slice(0, 3).join('|') : null, mine = new Set(logged.map(b => b.key + '|' + b.market)), best = new Map();
   const beats = (a, b) => { const la = mine.has(a.key + '|' + a.market), lb = mine.has(b.key + '|' + b.market); return la !== lb ? la : a.ev > b.ev; };
   for (const c of cand) { delete c.dup; const g = sideOf(c); if (g && (!best.has(g) || beats(c, best.get(g)))) best.set(g, c); }
   for (const c of cand) { const g = sideOf(c), b = g && best.get(g); if (b && b !== c) c.dup = true; }
