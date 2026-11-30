@@ -650,6 +650,7 @@
         </form>
         <div class="muted" style="font-size:12px;margin-top:6px">🔑 <b>iPhone:</b> Safari wipes a site's saved data now and then, token included. When it offers <b>Save Password</b> after Connect, say yes — next time, tap the box and pick it from Passwords (one tap). The token is saved in this browser only — never in the site's code — and can't do anything but read/write your gists. Syncs a few seconds after every change, whenever you come back to the tab, and every 90 s. Deleting a bet (or Clear log) deletes it on every synced PC.</div>
       </div>
+      <div id="dupWarn"></div>
       <div id="betBody" class="legend"></div>
       <details id="logMore" style="margin-top:12px">
         <summary style="cursor:pointer;font-size:13px;font-weight:700">⚙ More <span class="muted" style="font-weight:400">— insights · add a bet by hand · closing lines · backup</span></summary>
@@ -3366,8 +3367,24 @@ let TIMING_KIND='prop';
 // 📱 each cell of a pcards table gets its column name (data-l), shown above the number when the row is a phone card
 function labelCells(el){ if(!el) return; for(const t of el.querySelectorAll('table.pcards')){ const h=[...((t.tHead&&t.tHead.rows[0]||{}).cells||[])].map(c=>c.textContent.trim());
   for(const r of (t.tBodies[0]||{rows:[]}).rows) [...r.cells].forEach((c,i)=>{ if(h[i]) c.dataset.l=h[i]; }); } }
+// ⚠ LOGGED TWICE (user 2026-11-30: "remove the duplicates and add the warning"). The same bet (game, player, market) can land in
+// the log twice when two devices log it before ☁ Sync catches up: the 📓 buttons only check this device's log. On Nov 30 the logs had
+// 33 such copies ($67 of stakes never placed, cleaned up by hand). Now a warning sits above the log; one tap keeps the copy that
+// knows most (a result, then a close, then the first one logged) and deletes the others — tombstoned, so every device drops them.
+function dupGroups(){ const m=new Map();
+  for(const b of bets){ if(!b||b.legs||!b.key||!b.market||b.market==='custom') continue; const k=b.game+'|'+b.key+'|'+b.market+'|'+String(b.ko||'').slice(0,13); (m.get(k)||m.set(k,[]).get(k)).push(b); }
+  const kn=b=>(b.result&&b.result!=='pending'?2:0)+(b.closeOdds?1:0);
+  return [...m.values()].filter(L=>L.length>1).map(L=>L.slice().sort((x,y)=>kn(y)-kn(x)||String(x.ts).localeCompare(String(y.ts)))); }
+function renderDupWarn(){ const el=document.getElementById('dupWarn'); if(!el) return; const G=dupGroups(); if(!G.length){ el.innerHTML=''; return; }
+  const t=b=>{ const d=new Date(b.ts); return isNaN(d)?'':d.toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}); };
+  el.innerHTML=`<div class="note" style="margin:0 0 10px;padding:10px 12px;font-size:13px;line-height:1.5"><b>⚠ Logged twice</b> — ${G.length===1?'this bet is':'these bets are'} in your log more than once, usually from logging on two devices before ☁ Sync caught up. If you placed ${G.length===1?'it':'each'} only once, keep one copy:`+
+    G.map((L,i)=>`<div style="margin-top:5px">• <b>${esc(L[0].player)}</b> ${esc(mktLabel(L[0].market))} ${esc(L[0].odds)} — ${L.length} copies (logged ${L.map(t).join(' and ')}) <button class="statussel dupkeep" data-i="${i}" style="padding:1px 8px;font-size:12px">🧹 keep one</button></div>`).join('')+
+    (G.length>1?`<div style="margin-top:6px"><button class="statussel dupkeep" data-i="all" style="padding:2px 9px;font-size:12px">🧹 keep one of each (${G.length})</button></div>`:'')+'</div>'; }
+document.addEventListener('click', e=>{ const b=e.target.closest&&e.target.closest('#dupWarn .dupkeep'); if(!b) return; const G=dupGroups(), L=b.dataset.i==='all'?G:[G[+b.dataset.i]].filter(Boolean);
+  const drop=new Set(); for(const g of L) for(const x of g.slice(1)) drop.add(x.id); if(!drop.size) return;
+  bets=bets.filter(x=>!drop.has(x.id)); saveBets(); renderBets(); });
 function renderBets(){
-  const body=$('betBody'), ins=$('betInsights'); if(!body) return;
+  const body=$('betBody'), ins=$('betInsights'); if(!body) return; renderDupWarn();
   try{ renderBank(); }catch(e){}
   if(!bets.length){ body.innerHTML='<div class="muted">No bets yet. Log picks with the 📓 buttons — results and closing lines fill themselves in.</div>'; if(ins) ins.innerHTML='<span class="muted">Nothing yet.</span>'; return; }
   const g=v=>v>0?'ev-pos':(v<0?'ev-neg':''), sgn=v=>(v>=0?'+':'')+v, pc=v=>sgn((v*100).toFixed(1))+'%';
