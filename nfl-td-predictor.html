@@ -463,7 +463,7 @@
     <!-- JUMP BAR: sticks to the top so any section is one click away -->
     <nav class="jump" id="jumpNav">
       <b class="jgame" id="jumpGame"></b>
-      <a href="#weekSec">⚡ Week</a><a href="#slateSec">🎯 Picks</a>
+      <a href="#weekSec">⚡ Week</a>
       <a href="#priceSec">⚡ Price</a>
       <a href="#cardSec">🎯 Card</a>
       <a href="#mktSec">📈 Markets</a>
@@ -553,18 +553,8 @@
       <div id="weekBody" style="margin-top:14px"></div>
     </div>
 
-    <!-- 🎯 MY TD PICKS: the whole game day in one click; defaults to every game left this week (user, 2026-11-05) -->
-    <h2 id="slateSec">🎯 My TD picks — the whole game day</h2>
-    <div class="note info" style="margin:0 0 10px">
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-        <button class="btn" id="slateBtn" style="padding:8px 18px">🎯 Build my TD picks</button>
-        <label class="muted" style="font-size:12px">for <select id="slateScope" class="statussel" style="font-size:12px"><option value="day">the next game day</option><option value="week" selected>every game left this week</option></select></label>
-        <label class="muted" style="font-size:12px">show <select id="slateN" class="statussel" style="font-size:12px"><option>3</option><option selected>5</option><option>8</option></select> bets</label>
-        <span class="muted" style="font-size:12px">· 1 odds credit per game</span>
-      </div>
-      <div id="slateBody" style="margin-top:8px" class="muted">One click checks every game — injuries, lines, weather and your books' anytime prices — and hands you just the best few TD bets and one parlay. No tables, no per-game decisions.</div>
-    </div>
-
+    <!-- 🎯 MY TD PICKS panel REMOVED 2026-11-30 (user: "remove but still track td props in background"). TD bets are paper only;
+         the alert bot still records the TD rule's picks every run in the sync file nfl-td-paper.json (alerts/watch.mjs). -->
     <!-- MARKETS: sportsbook-style — every market for this game in one panel -->
     <h2 id="mktSec">Markets</h2>
     <div class="panel" style="padding:10px 12px 8px">
@@ -3157,7 +3147,7 @@ function pickFun(pool, nPick, realKeys){
   return {picks:picks.map(({key,label,abbr,market,odds,book,mp,model,mkt,mktSrc,bimp,stake,game,kickoff,fd})=>({key,label,abbr,market,odds,book,mp,model,mkt,mktSrc,bimp,stake,game,kickoff,fd,fun:true})),
     parlay, max:nPick, F:{win:F.win, game:F.game, theme:F.theme}};
 }
-function refun(){ if(!SLATE) return; SLATE.fun=pickFun(SLATE.funPool||[], +$('slateN').value||5, realKeysOf(SLATE)); lsW('nfltd_slate', SLATE); renderSlate(); }
+function refun(){ if(!SLATE) return; SLATE.fun=pickFun(SLATE.funPool||[], +(($('slateN')||{}).value)||5, realKeysOf(SLATE)); lsW('nfltd_slate', SLATE); renderSlate(); }
 // ⚡ a fun filter's games that the build didn't price (e.g. Sunday's 1 PM games when the build covered Thursday night)
 async function priceFunGames(list, btn){
   if(!SLATE || !list.length) return;
@@ -3898,7 +3888,7 @@ $('betAdd').onclick=addBet;
 $('betExport').onclick=exportData;
 $('closeApply').onclick=applyClosingPaste;
 $('closePull').onclick=pullCloses;
-$('slateBtn').onclick=buildSlate; $('weekBtn').onclick=()=>pullAllGames();
+$('weekBtn').onclick=()=>pullAllGames();
 setTimeout(()=>{ saveBoards(); savePx(); }, 1500);   // 🧹 once per visit: trim the odds caches so the shared storage has room
 $('pullOdds').onclick=()=>pullOdds(false);
 document.addEventListener('click', e=>{ const b=e.target.closest&&e.target.closest('.fdpull'); if(!b) return; b.disabled=true; b.textContent='pulling…'; if(LAST) PULLED[curGameId()]=0; pullOdds(false); });
