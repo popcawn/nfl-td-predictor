@@ -90,6 +90,7 @@
   td.probcell.active{color:var(--ink);font-weight:800}
   .wpnote{font-size:13px;color:var(--ink2);margin:6px 0 8px;line-height:1.4}
   .bookin{width:78px;font-family:var(--mono);font-size:13px;padding:5px 7px;text-align:right}
+  .boostlab{display:inline-flex;align-items:center;gap:2px;margin-left:5px;font-size:12px;cursor:pointer;opacity:.55} .boostlab:has(input:checked){opacity:1} .boostlab input{margin:0;width:12px;height:12px} .boostpct{width:36px!important;margin-left:3px;padding:1px 3px!important;font-size:12px}
   .stkedit{background:none;border:0;border-bottom:1px dashed var(--ink2);border-radius:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer} .stkedit:hover{color:var(--accent);border-bottom-color:var(--accent)}
   .ev-pos{color:var(--good);font-weight:800}
   .ev-neg{color:var(--ink3)}
@@ -2446,6 +2447,14 @@ const betStakeTxt=b=>BANK.amt&&betUsd(b)!=null ? exactUsd(+betUsd(b)) : b.stake+
 // so the log's P/L and "To win" match your book
 const roundUsd=x=>{ const a=Math.abs(x); return a>=20?Math.round(a):a>=1?Math.round(a*2)/2:Math.round(a*100)/100; };
 const usdStamp=u=>{ const k=unitUsd(); return k!=null ? {usd:roundUsd(u*k)} : {}; };   // goes on a bet when it's logged
+// 🚀 PROFIT BOOST (user 2026-11-30: "sometimes i have profit boost to add to certain games" -> "a boost added checkbox to only
+// applicable props to track. these should only apply to the best props"). Only an open, real-money prop bet in your log (the card's
+// picks; TD bets are paper) gets the 🚀 box. Ticking it keeps the book's price in baseOdds and makes odds the boosted price, so P/L,
+// To win and the bankroll pay the boost; CLV still compares baseOdds with the close (a boost is not a better line). Unticking puts it back.
+const boostable=b=>b.result==='pending'&&isPropMkt(b.market)&&!(b.legs);
+function boostAm(base, pct){ const d=oddsDec(base); if(!d||!(pct>0)) return null; const x=1+(d-1)*(1+pct/100);   // books round a boosted price down
+  return x>=2 ? '+'+Math.floor((x-1)*100+1e-9) : '-'+Math.ceil(100/(x-1)-1e-9); }
+const boostLast=()=>{ const v=+lsJ('nfltd_boostpct', 25); return v>0&&v<=200?v:25; };
 function renderBank(){ renderLimit();
   const inp=$('bankUsd'); if(!inp) return; const now=bankNow();
   if(document.activeElement!==inp) inp.value=now!=null ? Math.round(now*100)/100 : '';
@@ -3367,11 +3376,11 @@ function renderBets(){
   const amtAny=b=>usdOn?(betUsd(b)||0):(+b.stake||0), plAny=b=>{ const d=oddsDec(b.odds)||1, u=amtAny(b); return b.result==='win'?u*(d-1):b.result==='loss'?-u:b.result==='push'?0:null; };
   // which sportsbook has made the most — every sport's settled bets (one pot)
   const BK=(()=>{ const m=new Map(); for(const b of allBets()){ if(!['win','loss','push'].includes(b.result)) continue; const k=b.book||'fanduel', o=m.get(k)||m.set(k,{k,n:0,w:0,l:0,st:0,pl:0,cs:0,cn:0}).get(k);
-      o.n++; if(b.result==='win') o.w++; if(b.result==='loss') o.l++; if(b.result!=='push') o.st+=amtAny(b); o.pl+=plAny(b)||0; const d1=oddsDec(b.odds), d2=oddsDec(b.closeOdds); if(d1&&d2){ o.cs+=d1/d2-1; o.cn++; } }
+      o.n++; if(b.result==='win') o.w++; if(b.result==='loss') o.l++; if(b.result!=='push') o.st+=amtAny(b); o.pl+=plAny(b)||0; const d1=oddsDec(b.baseOdds||b.odds), d2=oddsDec(b.closeOdds); if(d1&&d2){ o.cs+=d1/d2-1; o.cn++; } }
     return [...m.values()].sort((x,y)=>y.pl-x.pl); })();
   const bkTable=BK.length?`<table class="bkstat pcards"><thead><tr><th class="l">Sportsbook</th><th>Bets</th><th>Record</th><th>Staked</th><th>Won / lost</th><th>ROI</th><th>CLV</th></tr></thead><tbody>${BK.map(o=>`<tr><td class="l"><b>${esc(bookName(o.k))}</b></td><td>${o.n}</td><td>${o.w}-${o.l}</td><td>${usdOn?exactUsd(o.st):o.st.toFixed(1)+'u'}</td><td>${plPill(o.pl)}</td><td class="${o.st?(o.pl>0?'ev-pos':o.pl<0?'clv-bad':''):''}">${o.st?((o.pl/o.st>=0?'+':'')+(o.pl/o.st*100).toFixed(1)+'%'):'—'}</td><td class="${o.cn?cg(o.cs/o.cn):''}">${o.cn?((o.cs>=0?'+':'')+(o.cs/o.cn*100).toFixed(1)+'%'):'—'}</td></tr>`).join('')}</tbody></table>`:'<span class="muted">No settled bets yet.</span>';
-  const rows=bets.map(b=>{ const dec=oddsDec(b.odds), cd=oddsDec(b.closeOdds), nd=!cd&&b.cur&&b.cur.q?oddsDec(b.cur.q):null;
-    return {b, dec, clv:dec&&cd?dec/cd-1:null, live:dec&&nd?dec/nd-1:null, stk:usdOn?(betUsd(b)||0):(+b.stake||0),
+  const rows=bets.map(b=>{ const dec=oddsDec(b.odds), bd=oddsDec(b.baseOdds||b.odds), cd=oddsDec(b.closeOdds), nd=!cd&&b.cur&&b.cur.q?oddsDec(b.cur.q):null;   // bd: CLV leaves a 🚀 boost out
+    return {b, dec, clv:bd&&cd?bd/cd-1:null, live:bd&&nd?bd/nd-1:null, stk:usdOn?(betUsd(b)||0):(+b.stake||0),
       pl:usdOn?betPlUsd(b):(b.result==='win'?b.stake*((dec||1)-1):b.result==='loss'?-b.stake:b.result==='push'?0:null)}; });
   // Total bet = every stake on a bet that won, lost or is still open; the same money counts again each time it is reused, and pushes / voids are left out (that money came straight back)
   const TOTBET_TIP='every dollar you have put on a bet that won, lost or is still open. Money you win and bet again counts again, so this is NOT money out of your pocket. Pushes and voids are left out: that money came straight back';
@@ -3423,7 +3432,9 @@ function renderBets(){
           : live!=null ? ` <span class="${cg(live)}" style="font-size:12px" title="${esc((moved?`FanDuel moved the line to ${b.cur.l} (${b.cur.o}) — about ${b.cur.q} at your line. `:`FanDuel now: ${b.cur.q}. `)+'A live read, not final until the close.')}">${arrowH}<span class="muted">≈ ${esc(b.cur.q)} ${moved?'at your '+mine:'now'} ·</span> ${pc(live)}</span>`
           : moved ? ` <span style="font-size:12px" title="FanDuel moved the line to ${b.cur.l} (${esc(b.cur.o||'')})">${arrowH}</span>` : '';
         html+=`<tr><td class="l"><b${b.modelProb!=null?` title="chance when logged: ${pct(b.modelProb)}"`:''}>${esc(b.player)}</b> <span class="muted">${mktLabel(b.market)}</span> ${tags}</td>`+
-          `<td class="odds">${esc(b.odds)}${b.book&&myBooks().length>1?bkBadge(b.book):''}</td>`+
+          `<td class="odds"${b.boost?` title="${esc(b.baseOdds+' at the book + a '+b.boost+'% profit boost')}"`:''}>${esc(b.odds)}${b.book&&myBooks().length>1?bkBadge(b.book):''}`+
+            (boostable(b)?`<label class="boostlab" title="${b.boost?'🚀 boosted — untick to take the boost off':'tick if you used a profit boost on this bet'}"><input type="checkbox" class="boostchk" data-id="${b.id}"${b.boost?' checked':''}>🚀</label>${b.boost?`<input class="bookin boostpct" data-id="${b.id}" value="${b.boost}" title="the boost, in %" inputmode="decimal">%`:''}`
+             :b.boost?` <span class="muted" style="font-size:12px">🚀${b.boost}%</span>`:'')+`</td>`+
           `<td><input class="bookin betclose" data-id="${b.id}" value="${(b.closeOdds||'').replace(/"/g,'&quot;')}" placeholder="close" style="width:62px">${clvTxt}</td>`+
           `<td>${stakeBtn(b)}</td>`+
           `<td class="${b.result==='pending'?'':'muted'}" title="what it pays in profit if it wins">${dec?amtc((stk||0)*(dec-1)):'—'}</td>`+
@@ -3914,6 +3925,9 @@ $('betImportFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f
 $('betClear').onclick=()=>{ if(bets.length && confirm('Clear all '+bets.length+' logged bets?'+(SYNC.token?' This clears them on every synced PC too.':'')+' This can\'t be undone.')){ bets=[]; saveBets(); renderBets(); } };
 $('betBody').addEventListener('change', e=>{ const id=e.target.dataset.id; if(!id) return; const b=bets.find(x=>x.id===id); if(!b) return;
   if(e.target.classList.contains('betclose')){ b.closeOdds=e.target.value.trim(); delete b.closeEst; }
+  else if(e.target.classList.contains('boostchk')){ if(!boostable(b)) return; if(e.target.checked&&!b.boost){ const p=boostLast(), o=boostAm(b.odds,p); if(!o) return; b.baseOdds=b.odds; b.boost=p; b.odds=o; }   // 🚀 on
+    else if(!e.target.checked&&b.boost){ b.odds=b.baseOdds||b.odds; delete b.baseOdds; delete b.boost; } }   // 🚀 off: the book's price again
+  else if(e.target.classList.contains('boostpct')){ const v=parseFloat(String(e.target.value).replace(/[%\s]/g,'')), o=b.baseOdds&&v>0&&v<=200?boostAm(b.baseOdds,v):null; if(o&&boostable(b)){ b.boost=v; b.odds=o; lsW('nfltd_boostpct', v); } }
   else if(e.target.classList.contains('betres')){ b.result=e.target.value; delete b.auto; delete b.mid; if(b.result==='pending') delete b.st; else b.st=Date.now(); }   // your call replaces the auto one
   else if(e.target.classList.contains('betstake')){ if(e.target.dataset.cancel) return; const v=parseFloat(String(e.target.value).replace(/[$,\s]/g,'')); if(!(v>0)){ closeStake(e.target); return; } if(BANK.amt){ const old=betUsd(b), nu=Math.round(v*100)/100; if(old>0&&+b.stake) b.stake=+(+b.stake*nu/old).toFixed(2); b.usd=nu; } else { if(b.usd!=null&&+b.stake>0) b.usd=Math.round(+b.usd*v/(+b.stake)*100)/100; b.stake=+v.toFixed(2); } saveBets(); stakeRender(); return; }
   saveBets(); renderBets(); });
