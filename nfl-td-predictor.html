@@ -2002,7 +2002,10 @@ const needsState=t=>!!t && STATE_BOOKS.includes(bookOfTk(t)) && !ODDSCFG.state; 
 // 💵 STAKE IN THE LINK (user, 2026-11-23: "add auto fill for betmgm"): a ONE-bet BetMGM link carries &stake=<the card's dollars>, so
 // the slip opens with the stake typed in. Links with several bets stay without it (one amount would fill every bet). Stakes under $1
 // are left out (BetMGM turned &stake=0.78 into $0.50 in the Oct 26 test). DraftKings / FanDuel links carry no stake.
-const mgmStake=(tks, usd)=>tks.length===1&&usd>=1?'&stake='+(Math.round(usd*100)/100):'';
+// 2026-12-08 (user: "betmgm stake autofill works with one bet but not multiple" -> picked "one button per stake amount"):
+// several BetMGM singles open as one button per dollar stake ("Open 3 on BetMGM · $1.5 each"), each link carrying that one stake;
+// bets under $1 share one button with no stake. Callers pass usd only when it is every bet's stake. Parlays (combo) never carry one.
+const mgmStake=(tks, usd)=>usd>=1?'&stake='+(Math.round(usd*100)/100):'';
 function bookLink(book, tks, combo, usd){
   if(!tks.length) return null;
   const st=String(ODDSCFG.state||'').toLowerCase();
@@ -2029,6 +2032,10 @@ function fdButton(legs, label, mode){
   const by=new Map(); for(const l of ok){ const t=legSel(l), b=bookOfTk(t); (by.get(b)||by.set(b,[]).get(b)).push({t,l}); }
   let html='';
   for(const [b,items] of by){ const tks=items.map(x=>x.t);
+    if(b==='betmgm'&&items.length>1){ const m=new Map(); for(const x of items){ const u=+x.l.stake>0&&unitUsd()?roundUsd(x.l.stake*unitUsd()):null, k=u>=1?u:null; (m.get(k)||m.set(k,[]).get(k)).push(x.t); }
+      const G=[...m].sort((a,c)=>(c[0]??-1)-(a[0]??-1));
+      if(G.length>1||G[0][0]){ html+=G.map(([usd,T])=>{ const n=T.length;
+        return `<a class="statussel fdbtn" href="${esc(bookLink(b,T,false,usd))}" target="_blank" rel="noopener" title="opens BetMGM with ${n===1?'this bet':'these '+n+' bets'} in the bet slip${usd?` and $${usd} typed in as the stake${n>1?' on each':''}`:' — type the stake'+(n>1?'s':'')+' (under $1)'}. BetMGM takes one stake per link, so there is one button per stake: place these, then open the next — check the price there before you bet">📲 Open ${n>1?n+' ':''}on BetMGM · ${usd?'$'+usd+(n>1?' each':''):'type stake'+(n>1?'s':'')}</a> `; }).join(''); continue; } }
     const txt=String(typeof label==='function'?label(tks.length):label).replace(/FanDuel/g, bookName(b));
     const usd1=items.length===1&&+items[0].l.stake>0&&unitUsd()?roundUsd(items[0].l.stake*unitUsd()):null, filled=b==='betmgm'&&!!mgmStake(tks, usd1);
     html+=`<a class="statussel fdbtn" href="${esc(bookLink(b,tks,false,usd1))}" target="_blank" rel="noopener" title="opens ${esc(bookName(b))} with ${tks.length===1?'this bet':'these '+tks.length+' bets'} in the bet slip${filled?` and $${usd1} typed in as the stake`:''} — check the price there before you bet">📲 ${txt}${by.size>1&&typeof label!=='function'?' ('+tks.length+')':''}</a> `; }
