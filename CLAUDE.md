@@ -149,7 +149,7 @@ See README.md for what the model does and how it was validated.
   open all with a click and i fill it in"). Every bet keeps its own stake on the card; BetMGM links carry NO stake (single or
   open-all), one "Open all N on BetMGM" per book group. History: 10-25 a stake in a multi-bet link filled ONE amount on every
   bet (stake=2,3 filled nothing) -> one button per stake amount; 10-26 too many buttons -> a shared average stake; the user
-  rejected the average, and BetMGM turned &stake=0.78 into $0.50. Don't bring back link stakes or shared stakes.
+  rejected the average, and BetMGM turned &stake=0.78 into $0.50. Don't bring back shared or average stakes. 2026-12-08 (user picked it): several BetMGM bets = one button per dollar stake, each link carrying its own stake; under-$1 bets share one no-stake button.
 - STAKE IN THE LINK, BOOK BY BOOK (researched 2026-11-25 from each book's own public site code + BetMGM's deep-link doc; user:
   "figure out how to add stake amount in slips for phone and pc use"). BetMGM: yes, documented (&stake=, decimal point; one stake
   per link) — shipped for one-bet links. FanDuel: NO — its addToBetslip screen reads only marketId / selectionId / shareCode / source.
