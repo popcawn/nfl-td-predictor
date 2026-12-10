@@ -631,6 +631,7 @@
         <span id="autoMsg" class="muted" style="font-size:12px"></span>
         <span style="margin-left:auto;display:flex;gap:6px">
           <button class="statussel" id="autoNow" style="padding:4px 10px;font-size:12px" title="settle finished games from ESPN's box scores and fill missing closing lines now">🤖 Settle now</button>
+          <button class="statussel" id="syncNowTop" style="padding:4px 10px;font-size:12px" title="pull every device's bets from the sync gist now and send this one's — press it on the phone too, so its bets go up">☁ Sync now</button>
           <button class="statussel" id="syncBtn" style="padding:4px 10px;font-size:12px" title="keep this log, slip and bankroll identical on every PC">☁ Sync: off</button>
         </span>
       </div>
@@ -4020,6 +4021,7 @@ $('syncForm').onsubmit=e=>{ e.preventDefault(); const t=$('syncToken').value.tri
   if(((lsGet('nfltd_sync',{})||{}).token||'')!==t){ SYNC=lsGet('nfltd_sync',{})||{}; syncStatus(); $('syncMsg').innerHTML='<span style="color:var(--warn)">this browser would not save the token (private tab, or website data blocked in settings?) — sync can’t stay on here</span>'; return; }
   syncNow(); };
 $('syncNowBtn').onclick=()=>{ if(SYNC.token) syncNow(); else $('syncMsg').textContent='connect first'; };
+$('syncNowTop').onclick=async()=>{ const b=$('syncNowTop'); if(!SYNC.token && !adoptSyncToken()){ $('syncBox').style.display=''; syncStatus(); return; } b.disabled=true; b.textContent='☁ syncing…'; try{ await syncNow(); }finally{ b.disabled=false; b.textContent='☁ Sync now'; } };
 $('syncOff').onclick=()=>{ if(SYNC.token && confirm('Stop syncing on this PC? Your log stays here; the gist and other PCs are untouched.')){ SYNC={}; putSyncCfg(); syncStatus(); } };
 const syncIfStale=()=>{ if(adoptSyncToken()) syncStatus(); if(SYNC.token && document.visibilityState==='visible' && Date.now()-(SYNC.last||0)>20e3) syncNow(); };
 document.addEventListener('visibilitychange', syncIfStale); window.addEventListener('focus', syncIfStale);
